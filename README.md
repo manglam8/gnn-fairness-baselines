@@ -232,3 +232,9 @@ a single split, which is the standard practice in this literature, can be fragil
 
 Datasets and original code belong to their authors. The NIFTY code is MIT-licensed. The FairGNN repository does not state a
 license, so its data is linked here, not copied.
+
+---
+
+## 12. AI Usage
+
+We acknowledge the use of Anthropic's Claude Opus 5.5 with Medium Effort to assist with coding and bug fixing.
