@@ -1,13 +1,13 @@
-# Fairness and Bias in Graph Neural Networks: Baselines
+# Fairness in Graph Neural Networks: Baselines and Group-Centred Message Passing
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/manglam8/gnn-fairness-baselines/blob/main/GNN_Fairness_midterm.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/manglam8/gnn-fairness-baselines/blob/main/GNN_Fairness_final.ipynb)
 
-Course project, **EECS 6412 - Data Mining, York University (Fall 2026)**. Midterm stage: implementation and evaluation of baseline methods.
-Author: Kumar Manglam Pandey.
+Course project, **Data Mining, York University (Fall 2026)**: survey, baseline re-implementation, and our own method.
+Authors: Kumar Manglam Pandey and Tirth Ajaykumar Patel.
 
 ---
 
-## 1. What is this project about?
+## 1. What is this project about? (plain English)
 
 A **graph** is a set of things connected to each other. In this project the things are people and the connections are
 friendships or similarities. For example, in the Pokec social network each person is a **node**. A friendship between two
@@ -34,6 +34,9 @@ model, their friends "leak" it back in. The model's predictions can then end up 
      sensitive attribute is flipped* (for example, "would the prediction be the same if this person were from the other region?").
 4. **Checks whether the published results can be reproduced**, and compares all methods fairly, under one common protocol,
    with statistical significance tests.
+5. **Proposes our own method, Group-Centred Message Passing (GCMP).** When a person's friends are averaged, GCMP
+   subtracts the *typical* message that people of the same group receive, so the friends' message no longer reveals the
+   group. It needs no extra training and uses only the few known group labels that FairGNN uses.
 
 ---
 
@@ -41,7 +44,7 @@ model, their friends "leak" it back in. The model's predictions can then end up 
 
 | File / folder | What it is |
 |---|---|
-| `GNN_Fairness_midterm.ipynb` | **The whole project in one notebook.** Open it in Google Colab and run it top to bottom. |
+| `GNN_Fairness_final.ipynb` | **The whole project in one notebook.** Open it in Google Colab and run it top to bottom. |
 | `results/` | All result tables (`.csv`) and figures (`.png`) produced by the notebook, so you can look at the results **without running anything**. |
 | `results/archive_seed19/` | Results from an earlier data split, kept as a robustness check (see Section 8). |
 | `README.md` | This guide. |
@@ -63,10 +66,10 @@ You only need a Google account and a web browser.
    Results are then saved to `My Drive/gnn_fairness/`, so nothing is lost if Colab disconnects.
    If you skip this, results go to a temporary folder that disappears when Colab closes.
 4. **Run all cells in order**: menu **Runtime → Run all**. Or click inside each cell and press **Shift + Enter**.
-5. **Wait.** The full run takes about **2.5 hours** on a free T4 GPU (see the timing table below). You can close the
+5. **Wait.** The full run takes about **3 hours** on a free T4 GPU (see the timing table below). You can close the
    tab while it runs. If it disconnects, just run everything again: finished experiments are **skipped automatically**
    (the notebook remembers what it already did).
-6. **Read the results** in the outputs of Cells 14 and 15, or in the `results/` folder.
+6. **Read the results** in the outputs of Cells 14, 15 and 19, or in the `results/` folder.
 
 ### How long does each part take?
 
@@ -77,10 +80,16 @@ You only need a Google account and a web browser.
 | 6–8 | Summary tables, significance tests | ~3 min |
 | 9–12 | Define FairGNN and NIFTY, quick smoke test | ~1 min |
 | 13 | Train all baselines (80 runs) | ~1.5–2 h |
-| 14–15 | Reproduction table, final comparison, figure | ~3 min |
+| 14–15 | Reproduction table, baseline comparison, figure | ~3 min |
+| 16–17 | Define GCMP, smoke test | ~1 min |
+| 18 | Train GCMP (4 settings × 4 datasets × 5 seeds = 80 runs) | ~30–45 min |
+| 19 | Final table, significance tests, trade-off figure | ~2 min |
 
-**Just want to check the code works?** Run Cells 0–4, then 9–12. Cell 12 is a one-minute "smoke test" that trains every
-method briefly and prints `Smoke test passed`.
+**Just want to check the code works?** Run Cells 0–4, then 9–12, then 16–17. Cells 12 and 17 are one-minute "smoke
+tests" that train every method briefly and print `Smoke test passed`.
+
+**Colab disconnected? Run the cells in this order:** 0–5, 9–11, 13, 14, 15, then 16–19. Cells 5 and 13 skip every run
+that is already saved, so they only take seconds; they must still be run because later cells use the variables they create.
 
 ---
 
@@ -103,7 +112,11 @@ method briefly and prints `Smoke test passed`.
 | 12 | Smoke test (1 minute) | prints `Smoke test passed` |
 | 13 | Trains 4 methods × 4 datasets × 5 seeds = 80 runs | `m4_results.csv` |
 | 14 | **Reproduction check:** published numbers vs. ours | `m4_reproduction.csv` |
-| 15 | **Final comparison** of all methods, significance tests, fairness–accuracy figure | `m4_main_table.csv`, `m4_paired_tests.csv`, `m4_tradeoff.png` |
+| 15 | **Baseline comparison** of all methods, significance tests, fairness–accuracy figure | `m4_main_table.csv`, `m4_paired_tests.csv`, `m4_tradeoff.png` |
+| 16 | **GCMP**, our method: model, training loop, group estimation | — |
+| 17 | Smoke test: checks that centring makes the two groups' average messages equal, and that GCMP trains | prints `Smoke test passed` |
+| 18 | Trains GCMP with strength λ = 0, 0.5, 1 (estimated groups) and λ = 1 (true groups) | `m5_gcmp_results.csv` |
+| 19 | **Final results:** all methods side by side, significance tests, cost, figure | `m5_final_table.csv`, `m5_paired_tests.csv`, `m5_tradeoff.png` |
 
 ---
 
@@ -145,6 +158,13 @@ attribute for a few people (200 on Pokec), so it first trains a small *estimator
 noise is added to the features. In the second copy, **the person's sensitive attribute is flipped**. NIFTY then trains the
 GNN so the two copies give the **same** internal summary. If flipping your group never changes your representation, the
 prediction cannot depend on it.
+
+**GCMP (ours).** Before each layer, every person's friends are averaged, as in any GNN. Then GCMP subtracts the average
+message that people of the person's (estimated) group receive, and mixes the result with the person's own features.
+*Example:* if Region-A users' friends are 67% Slovak speakers on average and Region-B users' friends 43%, that difference
+reveals region. After subtracting each group's typical value, both are near 0, and only what is unusual about a person's
+own friends remains. A strength knob λ goes from 0 (normal GNN) to 1 (full centring). Groups come from FairGNN's
+estimator trained on the same 200 known labels.
 
 **"GCN-FG" and "GCN-NF"** are each method's own GCN with the fairness parts switched off. They let us see exactly what the
 fairness mechanism changes.
@@ -194,6 +214,22 @@ Gaps are reported **with a sign** (group 1 minus group 0), so you can see *who* 
   Flipping a person's own attribute does not change the friends they are connected to, and on Pokec those friends are
   where the bias comes from.
 
+**Our method, GCMP** (same rules for every method):
+
+| Dataset | Plain GNN: gap / AUC | FairGNN: gap / AUC | GCMP: gap / AUC |
+|---|---|---|---|
+| Pokec-z | 6.9 / 77.3 | 2.3 / 74.6 | **−0.5 / 77.3** |
+| Pokec-n | −7.5 / 75.5 | −1.7 / 73.8 | **−1.8 / 75.2** |
+| Credit | −12.3 / 74.5 | −14.1 / 74.6 | −12.6 / 74.7 (no effect) |
+| German | −35.4 / 67.6 | −5.3 / 63.6 | 0.2 / 62.6 (over-corrects; λ = 0.5 gives −22.1 / 66.0) |
+
+- On the real friendship networks, GCMP removes the approval gap **without losing accuracy**. It is as fair as FairGNN and
+  1.4–2.8 AUC points more accurate.
+- On Credit it has no effect, because there the bias comes from people's own profiles, not their friends.
+- On German, full strength over-corrects, because women's true base rate is lower and the links are synthetic.
+  Half strength is better balanced.
+- It adds only 2–11% training time per epoch.
+
 **Robustness note:** we first ran the MLP vs. GCN comparison on a different random data split (`results/archive_seed19/`).
 One finding that was statistically significant on that split was not significant on the official split. Conclusions drawn from
 a single split, which is the standard practice in this literature, can be fragile.
@@ -229,12 +265,14 @@ a single split, which is the standard practice in this literature, can be fragil
 - E. Dai and S. Wang. *Say No to the Discrimination: Learning Fair Graph Neural Networks with Limited Sensitive Attribute Information.* WSDM 2021. [arXiv:2009.01454](https://arxiv.org/abs/2009.01454)
 - C. Agarwal, H. Lakkaraju and M. Zitnik. *Towards a Unified Framework for Fair and Stable Graph Representation Learning.* UAI 2021. [arXiv:2102.13186](https://arxiv.org/abs/2102.13186)
 - T. N. Kipf and M. Welling. *Semi-Supervised Classification with Graph Convolutional Networks.* ICLR 2017.
+- Z. Jiang et al. *Chasing Fairness in Graphs: A GNN Architecture Perspective* (FMP, the closest prior work to GCMP). AAAI 2024. [arXiv:2312.12369](https://arxiv.org/abs/2312.12369)
 
 Datasets and original code belong to their authors. The NIFTY code is MIT-licensed. The FairGNN repository does not state a
 license, so its data is linked here, not copied.
 
 ---
 
-## 12. AI Usage
+## 12. Who did what
 
-We acknowledge the use of Anthropic's Claude Opus 5.5 with Medium Effort to assist with coding and bug fixing.
+- **Kumar Manglam Pandey:** diagnosis, all code (data pipeline, baselines, GCMP, evaluation), experiments, analysis, reports.
+- **Tirth Ajaykumar Patel:** problem diagnosis, implementation of code, presentation of the survey sections (background, taxonomy of techniques), literature review, and review of the reports.
