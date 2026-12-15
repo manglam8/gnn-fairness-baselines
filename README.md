@@ -7,7 +7,7 @@ Authors: Kumar Manglam Pandey and Tirth Ajaykumar Patel.
 
 ---
 
-## 1. What is this project about? (plain English)
+## 1. What is this project about?
 
 A **graph** is a set of things connected to each other. In this project the things are people and the connections are
 friendships or similarities. For example, in the Pokec social network each person is a **node**. A friendship between two
@@ -95,7 +95,7 @@ that is already saved, so they only take seconds; they must still be run because
 
 ## 4. What does each part of the notebook do?
 
-| Cell | Plain-English description | Output |
+| Cell | Description | Output |
 |---|---|---|
 | 0 | Connects Google Drive (optional) | — |
 | 1 | Downloads the datasets from the original authors' GitHub pages | — |
